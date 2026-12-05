@@ -111,5 +111,33 @@ describe('core/router', () => {
       defaultMaxTokens: 1024,
     })
     assert.equal(blockedPlan.preflight.issues.some(issue => issue.code === 'ACCOUNT_UNAVAILABLE'), true)
+
+    const onHoldPlan = planCpaRoute({
+      model: 'requested',
+      messages: [],
+      reasoningEffort: undefined,
+      maxTokens: 1024,
+    }, {
+      models: [{ id: 'requested', contextLength: 16_384 }],
+      accounts: [{ authIndex: 'hold', modelAliases: ['requested'], refreshErrorCode: 'account_on_hold' }],
+      quota: {},
+      defaultContextWindow: 16_384,
+      defaultMaxTokens: 1024,
+    })
+    assert.equal(onHoldPlan.preflight.issues.some(issue => issue.code === 'ACCOUNT_UNAVAILABLE'), true)
+
+    const signInActionPlan = planCpaRoute({
+      model: 'requested',
+      messages: [],
+      reasoningEffort: undefined,
+      maxTokens: 1024,
+    }, {
+      models: [{ id: 'requested', contextLength: 16_384 }],
+      accounts: [{ authIndex: 'reauth', modelAliases: ['requested'], nextAction: 'sign_in' }],
+      quota: {},
+      defaultContextWindow: 16_384,
+      defaultMaxTokens: 1024,
+    })
+    assert.equal(signInActionPlan.preflight.issues.some(issue => issue.code === 'ACCOUNT_UNAVAILABLE'), true)
   })
 })

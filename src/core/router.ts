@@ -8,6 +8,8 @@ export interface CpaRouteAccount {
   unavailable?: boolean
   quotaAutoDisabled?: boolean
   requiresSignIn?: boolean
+  nextAction?: string
+  refreshErrorCode?: string
   quotaBlocked?: boolean
   priority?: number
   status?: string
@@ -133,6 +135,8 @@ function accountHealth(account: CpaRouteAccount): CpaRouteHealth {
     || account.unavailable
     || account.quotaAutoDisabled
     || account.requiresSignIn
+    || account.nextAction === 'sign_in'
+    || account.refreshErrorCode === 'account_on_hold'
     || account.quotaBlocked
     || status === 'disabled'
     || status === 'inactive'
