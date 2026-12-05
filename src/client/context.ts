@@ -46,7 +46,8 @@ export interface ConfigFormsService {
 
 export interface SlotRegistration {
   name: string
-  id: string
+  id?: string
+  key?: string
   order?: number
   label?: string | (() => string)
   inject?: () => object

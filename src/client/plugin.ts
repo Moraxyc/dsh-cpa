@@ -10,11 +10,9 @@ export function createPlugin(): ClientPlugin {
     const describe = ctx.configForms.describe()
     const form = new CpaSettingsFormController(scope, describe)
     ctx.effect(() => async () => { form.dispose() }, 'dsh-cpa: settings form')
-    ctx.effect(() => ctx.configForms.whileServed(['dsh-cpa'], () => ctx.slots.inject('plugins.item', () => ctx.slots.register({
-      name: 'plugins.item',
-      id: 'cpa',
-      order: 25,
-      label: 'CPA',
+    ctx.effect(() => ctx.configForms.whileServed(['dsh-cpa'], () => ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
+      name: 'plugins.bundle.config',
+      key: 'dsh-cpa',
       inject: () => form.inject(),
     }, CpaPluginItem))), 'dsh-cpa: plugin settings page')
     ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
