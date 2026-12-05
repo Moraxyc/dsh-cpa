@@ -513,4 +513,75 @@ describe('server/quota', () => {
       await server.close()
     }
   })
+
+  it('supports CPA v8.1.16 Claude plan metadata, refresh_error, tos_appeal_url, model_quotas, and plugin tierId', () => {
+    const now = new Date('2026-12-05T12:00:00.000Z')
+    const tierIdReport = normalizePluginQuotaReport('devin', 'Devin Account', 'devin-1', '', {
+      subscription: { tierId: 'enterprise_tier' },
+      groups: [{ buckets: [{ window: 'monthly', remainingFraction: 0.75 }] }],
+    }, now)
+    assert.equal(tierIdReport.planType, 'enterprise_tier')
+
+    const files = sanitizeAuthFiles([
+      {
+        auth_index: 'claude-max',
+        name: 'claude-max.json',
+        provider: 'claude',
+        organization_type: 'claude_max',
+        rate_limit_tier: 'default_claude_max_20x',
+        oauth_provider: 'claude-oauth',
+        next_action: 'sign_in',
+        recovery_hint: 'Re-authenticate on this proxy instance.',
+        refresh_error: {
+          code: 'account_on_hold',
+          message: 'Account temporarily on hold',
+          http_status: 400,
+        },
+        model_quotas: {
+          'claude-sonnet-4-5': {
+            observed_at: '2026-12-05T11:00:00.000Z',
+            signals: { 'anthropic-ratelimit-unified-5h-utilization': '0.6' },
+          },
+          'claude-opus-4-5': {
+            observed_at: '2026-12-05T11:30:00.000Z',
+            signals: { 'anthropic-ratelimit-unified-5h-utilization': '0.35' },
+          },
+        },
+      },
+      {
+        auth_index: 'ag-tos',
+        provider: 'antigravity',
+        tos_appeal_url: 'https://support.google.com/appeal',
+        tos_appeal_url_text: 'Appeal TOS suspension',
+      },
+      {
+        auth_index: 'ag-unsafe',
+        provider: 'antigravity',
+        tos_appeal_url: 'javascript:alert(1)',
+        tos_appeal_url_text: 'Bad Link',
+      },
+    ])
+
+    const claude = files[0]
+    assert.ok(claude)
+    assert.equal(claude.organizationType, 'claude_max')
+    assert.equal(claude.rateLimitTier, 'default_claude_max_20x')
+    assert.equal(claude.oauthProvider, 'claude-oauth')
+    assert.equal(claude.nextAction, 'sign_in')
+    assert.equal(claude.recoveryHint, 'Re-authenticate on this proxy instance.')
+    assert.equal(claude.refreshErrorCode, 'account_on_hold')
+    assert.equal(claude.refreshErrorMessage, 'Account temporarily on hold')
+    assert.equal(claude.passiveQuota?.windows[0]?.remainingPercent, 65)
+    assert.equal(claude.passiveQuota?.refreshedAt, '2026-12-05T11:30:00.000Z')
+
+    const agTos = files[1]
+    assert.ok(agTos)
+    assert.equal(agTos.tosAppealUrl, 'https://support.google.com/appeal')
+    assert.equal(agTos.tosAppealUrlText, 'Appeal TOS suspension')
+
+    const agUnsafe = files[2]
+    assert.ok(agUnsafe)
+    assert.equal(agUnsafe.tosAppealUrl, undefined)
+    assert.equal(agUnsafe.tosAppealUrlText, undefined)
+  })
 })

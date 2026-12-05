@@ -387,7 +387,7 @@ export function normalizePluginQuotaReport(
 ): CpaQuotaReport {
   const root = asJsonRecord(payload)
   const subscription = firstRecord(root, ['subscription'])
-  const resolvedPlan = stringOrEmpty(firstScalar(subscription, ['plan', 'tierName', 'tier_name'])) || planType || ''
+  const resolvedPlan = stringOrEmpty(firstScalar(subscription, ['plan', 'tierName', 'tier_name', 'tierId', 'tier_id'])) || planType || ''
   const windows = normalizePluginQuotaWindows(payload)
   return {
     provider,
@@ -511,6 +511,75 @@ function planType(entry: JsonRecord): string {
     ?? nestedValue(entry, ['plan_type', 'planType']))
 }
 
+function safeHttpUrl(value: string): string {
+  if (value === '') return ''
+  try {
+    const parsed = new URL(value)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : ''
+  } catch {
+    return ''
+  }
+}
+
+function passiveQuotaFromRecord(
+  provider: string,
+  authIndex: string,
+  label: string,
+  accountPlanType: string,
+  record: JsonRecord | null,
+): { report: CpaQuotaReport; observedMs: number } | undefined {
+  if (record === null) return undefined
+  const signals = firstRecord(record, ['signals'])
+  if (signals === null) return undefined
+  const observedAtRaw = firstScalar(record, ['observed_at', 'observedAt'])
+  const parsedMs = isString(observedAtRaw) ? Date.parse(observedAtRaw) : Number.NaN
+  const observedMs = Number.isFinite(parsedMs) && parsedMs > 0 ? parsedMs : 0
+  const observedAt = observedMs > 0 ? new Date(observedMs) : new Date()
+  const windows = normalizePassiveSignalWindows(provider, signals, observedAt)
+  if (windows.length === 0) return undefined
+  const signalPlan = stringOrEmpty(signalMapFromRecord(signals).get('x-codex-plan-type'))
+  return {
+    observedMs,
+    report: {
+      provider,
+      authIndex,
+      label,
+      planType: accountPlanType || signalPlan,
+      status: deriveStatus(windows),
+      risk: reportRisk(windows),
+      windows,
+      refreshedAt: observedAt.toISOString(),
+    },
+  }
+}
+
+function resolvePassiveQuota(
+  provider: string,
+  entry: JsonRecord,
+  authIndex: string,
+  label: string,
+  accountPlanType: string,
+): CpaQuotaReport | undefined {
+  const direct = passiveQuotaFromRecord(
+    provider,
+    authIndex,
+    label,
+    accountPlanType,
+    firstRecord(entry, ['quota']),
+  )
+  if (direct !== undefined) return direct.report
+  const modelQuotas = firstRecord(entry, ['model_quotas', 'modelQuotas'])
+  if (modelQuotas === null) return undefined
+  let best: { report: CpaQuotaReport; observedMs: number } | undefined
+  for (const value of Object.values(modelQuotas)) {
+    if (!isJsonRecord(value)) continue
+    const candidate = passiveQuotaFromRecord(provider, authIndex, label, accountPlanType, value)
+    if (candidate === undefined) continue
+    if (best === undefined || candidate.observedMs > best.observedMs) best = candidate
+  }
+  return best?.report
+}
+
 function projectId(entry: JsonRecord): string {
   return stringOrEmpty(firstScalar(entry, ['project_id'])
     ?? nestedValue(entry, ['project_id']))
@@ -557,21 +626,29 @@ export function sanitizeAuthFile(entry: JsonValue | null | undefined): CpaAccoun
     planType: planType(entry),
     projectId: projectId(entry),
   }
+  const organizationType = stringOrEmpty(firstScalar(entry, ['organization_type', 'organizationType'])
+    ?? nestedValue(entry, ['organization_type', 'organizationType']))
+  const rateLimitTier = stringOrEmpty(firstScalar(entry, ['rate_limit_tier', 'rateLimitTier'])
+    ?? nestedValue(entry, ['rate_limit_tier', 'rateLimitTier']))
+  const oauthProvider = stringOrEmpty(firstScalar(entry, ['oauth_provider', 'oauthProvider']))
+  const nextAction = stringOrEmpty(firstScalar(entry, ['next_action', 'nextAction']))
+  const recoveryHint = stringOrEmpty(firstScalar(entry, ['recovery_hint', 'recoveryHint']))
+  const refreshError = firstRecord(entry, ['refresh_error', 'refreshError'])
+  const refreshErrorCode = stringOrEmpty(firstScalar(refreshError, ['code']))
+  const refreshErrorMessage = stringOrEmpty(firstScalar(refreshError, ['message']))
+  const tosAppealUrl = safeHttpUrl(stringOrEmpty(firstScalar(entry, ['tos_appeal_url', 'tosAppealUrl'])))
+  const tosAppealUrlText = stringOrEmpty(firstScalar(entry, ['tos_appeal_url_text', 'tosAppealUrlText']))
   const renewalState = stringOrEmpty(firstScalar(entry, ['renewal_state', 'renewalState']))
   const recoveryStage = stringOrEmpty(firstScalar(entry, ['recovery_stage', 'recoveryStage']))
   const quotaPluginId = stringOrEmpty(firstScalar(entry, ['quota_plugin_id', 'quotaPluginId']))
   const siwcStatus = stringOrEmpty(firstScalar(entry, ['siwc_status', 'siwcStatus']))
   const weight = firstNumber(entry, ['weight'])
   const requestRetry = firstNumber(entry, ['request_retry', 'requestRetry'])
-  const passiveQuotaRecord = firstRecord(entry, ['quota'])
-  const passiveSignals = firstRecord(passiveQuotaRecord, ['signals'])
-  const passiveObservedAtRaw = firstScalar(passiveQuotaRecord, ['observed_at', 'observedAt'])
-  const passiveObservedMs = isString(passiveObservedAtRaw) ? Date.parse(passiveObservedAtRaw) : Number.NaN
-  const passiveObservedAt = Number.isFinite(passiveObservedMs) && passiveObservedMs > 0
-    ? new Date(passiveObservedMs)
-    : new Date()
-  const passiveWindows = normalizePassiveSignalWindows(provider, passiveSignals, passiveObservedAt)
+  const passiveQuota = resolvePassiveQuota(provider, entry, authIndex, account.label, account.planType)
   if (name !== '') account.name = name.slice(0, 240)
+  if (organizationType !== '') account.organizationType = organizationType
+  if (rateLimitTier !== '') account.rateLimitTier = rateLimitTier
+  if (oauthProvider !== '') account.oauthProvider = oauthProvider
   if (statusMessage !== '') account.statusMessage = statusMessage
   if (priority !== undefined) account.priority = priority
   if (note !== '') account.note = note
@@ -583,27 +660,19 @@ export function sanitizeAuthFile(entry: JsonValue | null | undefined): CpaAccoun
   if (weight !== undefined && weight > 0) account.weight = weight
   if (requestRetry !== undefined && requestRetry >= 0) account.requestRetry = requestRetry
   if (entry.requires_sign_in === true || entry.requiresSignIn === true) account.requiresSignIn = true
+  if (nextAction !== '') account.nextAction = nextAction
+  if (recoveryHint !== '') account.recoveryHint = recoveryHint
+  if (refreshErrorCode !== '') account.refreshErrorCode = refreshErrorCode
+  if (refreshErrorMessage !== '') account.refreshErrorMessage = refreshErrorMessage
+  if (tosAppealUrl !== '') account.tosAppealUrl = tosAppealUrl
+  if (tosAppealUrl !== '' && tosAppealUrlText !== '') account.tosAppealUrlText = tosAppealUrlText
   if (renewalState !== '') account.renewalState = renewalState
   if (recoveryStage !== '') account.recoveryStage = recoveryStage
   if (entry.quota_blocked === true || entry.quotaBlocked === true) account.quotaBlocked = true
   if (quotaPluginId !== '') account.quotaPluginId = quotaPluginId
   if (siwcStatus !== '') account.siwcStatus = siwcStatus
   if (entry.use_siwc === true || entry.useSiwc === true) account.useSiwc = true
-  if (passiveWindows.length > 0) {
-    const signalPlan = passiveSignals === null
-      ? ''
-      : stringOrEmpty(signalMapFromRecord(passiveSignals).get('x-codex-plan-type'))
-    account.passiveQuota = {
-      provider,
-      authIndex,
-      label: account.label,
-      planType: account.planType || signalPlan,
-      status: deriveStatus(passiveWindows),
-      risk: reportRisk(passiveWindows),
-      windows: passiveWindows,
-      refreshedAt: passiveObservedAt.toISOString(),
-    }
-  }
+  if (passiveQuota !== undefined) account.passiveQuota = passiveQuota
   return account
 }
 
@@ -675,6 +744,10 @@ const OPENAI_COMPAT_PROVIDER_PREFIXES = [
   ['doubao', 'doubao'],
   ['iflow', 'iflow'],
   ['interactions', 'interactions'],
+  ['copilot', 'copilot'],
+  ['devin', 'devin'],
+  ['meta', 'meta'],
+  ['llama', 'meta'],
 ] as const
 
 function openAIProviderName(entry: JsonRecord): string {

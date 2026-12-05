@@ -46,6 +46,9 @@ export interface CpaAccountPublic {
   failed: number
   recentRequests: number
   planType: string
+  organizationType?: string
+  rateLimitTier?: string
+  oauthProvider?: string
   priority?: number
   note?: string
   lastRefresh?: string
@@ -56,6 +59,12 @@ export interface CpaAccountPublic {
   weight?: number
   requestRetry?: number
   requiresSignIn?: boolean
+  nextAction?: string
+  recoveryHint?: string
+  refreshErrorCode?: string
+  refreshErrorMessage?: string
+  tosAppealUrl?: string
+  tosAppealUrlText?: string
   renewalState?: string
   recoveryStage?: string
   quotaBlocked?: boolean
