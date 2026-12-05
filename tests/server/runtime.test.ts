@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import type { ServerResponse } from 'node:http'
 
 import { Context } from '@deepseek-ai/cordis'
-import { KNOWN_SESSION_EVENT_TYPES, pluginRecordOf, SessionId, SessionStore } from '@deepseek-ai/dsh-session'
+import { buildSessionHeader, checkSessionLog, KNOWN_SESSION_EVENT_TYPES, SessionId } from '@deepseek-ai/dsh-session'
+import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
+import { pluginRecordOf, SessionStore } from '@deepseek-ai/dsh-session-store'
 import { resolveOptions, sanitizeCpaSettings } from '../../lib/core/config.js'
 import type { CpaSettings } from '../../lib/core/config.js'
 import { isJsonRecord } from '../../lib/core/json.js'
@@ -140,7 +142,11 @@ describe('server/runtime', () => {
   it('records executions as ignorable plugin records a current host can still restore', async () => {
     const store = new SessionStore(new Context())
     const target = sessionId('session-1')
-    const session = store.create(SessionId(target), { meta: { cwd: '/' } })
+    const id = SessionId(target)
+    const log = checkSessionLog(id, buildSessionHeader(id, { cwd: '/' }), undefined, undefined, 'snapshot')
+    const session = store.prepare(new ArraySessionData(log), { mode: 'create' })
+    store.enter(session)
+    store.announce(session)
     const controller = new CpaController({
       get: () => undefined,
       logger: { warn: () => {} },

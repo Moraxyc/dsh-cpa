@@ -1,7 +1,7 @@
 import { resolveImageAttachmentAccess } from '@deepseek-ai/dsh-llm'
 import type { LlmAdapter } from '@deepseek-ai/dsh-llm'
-import { appendPluginRecord } from '@deepseek-ai/dsh-session'
 import type { Session } from '@deepseek-ai/dsh-session'
+import { appendPluginRecord } from '@deepseek-ai/dsh-session-store'
 import { CpaAdapter, resolveApiKey } from '../core/adapter.js'
 import type { CpaAttachmentStore, CpaExecutionEvent } from '../core/adapter.js'
 
