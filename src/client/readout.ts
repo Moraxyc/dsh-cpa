@@ -321,6 +321,38 @@ export function accountDetailRows(
       tone: account.siwcStatus === 'invalid' ? 'warn' : '',
     })
   }
+  if (account.rateLimitTier !== undefined && account.rateLimitTier !== '') {
+    rows.push({ label: '限流档位', value: account.rateLimitTier, wide: account.rateLimitTier.length > 24 })
+  }
+  if (
+    account.oauthProvider !== undefined
+    && account.oauthProvider !== ''
+    && account.oauthProvider.toLowerCase() !== (account.provider ?? '').toLowerCase()
+  ) {
+    rows.push({ label: '登录入口', value: providerLabel(account.oauthProvider) || account.oauthProvider })
+  }
+  const refreshError = account.refreshErrorMessage || account.refreshErrorCode
+  if (refreshError !== undefined && refreshError !== '') {
+    rows.push({ label: '刷新错误', value: refreshError, tone: 'error', wide: true })
+  }
+  if (account.recoveryHint !== undefined && account.recoveryHint !== '') {
+    rows.push({ label: '恢复建议', value: account.recoveryHint, tone: 'warn', wide: true })
+  }
+  if (
+    account.tosAppealUrl !== undefined
+    && (account.tosAppealUrl.startsWith('https://') || account.tosAppealUrl.startsWith('http://'))
+  ) {
+    const React = clientRuntime().React
+    rows.push({
+      label: '申诉链接',
+      wide: true,
+      value: React.createElement('a', {
+        href: account.tosAppealUrl,
+        target: '_blank',
+        rel: 'noreferrer',
+      }, account.tosAppealUrlText || '查看申诉说明'),
+    })
+  }
   if (account.statusMessage !== undefined && account.statusMessage !== '') {
     rows.push({ label: '状态消息', value: account.statusMessage, wide: true })
   }

@@ -16,7 +16,12 @@ const PROVIDER_LABELS = new Map<string, string>([
   ['interactions', 'Interactions'],
   ['qwen', 'Qwen'],
   ['kimi', 'Kimi'],
+  ['kimi-ai', 'Kimi'],
   ['iflow', 'iFlow'],
+  ['copilot', 'Copilot'],
+  ['github-copilot', 'Copilot'],
+  ['devin', 'Devin'],
+  ['meta', 'Meta'],
   ['deepseek', 'DeepSeek'],
   ['zhipu', '智谱'],
   ['doubao', '豆包'],
@@ -45,6 +50,7 @@ export function providerFromModel(model: string | undefined): string {
   if (bare.startsWith('glm')) return 'zhipu'
   if (bare.startsWith('doubao')) return 'doubao'
   if (bare.startsWith('grok')) return 'xai'
+  if (bare.startsWith('llama')) return 'meta'
   return ''
 }
 
@@ -60,6 +66,8 @@ const PROVIDER_FAMILIES = new Map<string, string>([
   ['antigravity', 'google'],
   ['vertex', 'google'],
   ['aistudio', 'google'],
+  ['kimi-ai', 'kimi'],
+  ['github-copilot', 'copilot'],
 ])
 
 export function providerFamily(provider: string | undefined): string {
@@ -92,15 +100,21 @@ export function planType(account: AccountView | undefined): string {
 }
 
 export function planLabel(account: AccountView | undefined): string {
-  const plan = planType(account)
+  const plan = planType(account) || account?.organizationType?.trim() || ''
   if (plan === '') return ''
   const labels = new Map<string, string>([
     ['plus', 'Plus'],
     ['pro', 'Pro'],
+    ['max', 'Max'],
     ['free', 'Free'],
     ['team', 'Team'],
     ['teams', 'Teams'],
     ['enterprise', 'Enterprise'],
+    ['claude_free', 'Free'],
+    ['claude_pro', 'Pro'],
+    ['claude_max', 'Max'],
+    ['claude_team', 'Team'],
+    ['claude_enterprise', 'Enterprise'],
   ])
   return labels.get(plan.toLowerCase()) ?? plan
 }
@@ -115,7 +129,8 @@ export function sourceLabel(account: AccountView | undefined): string {
 
 export function accountStatus(account: AccountView | undefined): string {
   if (account === undefined) return ''
-  if (account.requiresSignIn === true) return '需重新登录'
+  if (account.requiresSignIn === true || account.nextAction === 'sign_in') return '需重新登录'
+  if (account.refreshErrorCode === 'account_on_hold') return '账号受限'
   if (account.quotaAutoDisabled === true) return '停用'
   if (account.quotaBlocked === true) return '额度受限'
   if (account.disabled === true) return '停用'
@@ -175,6 +190,9 @@ export function fallbackReasonLabel(code: string | undefined): string {
     ['TRANSPORT', '网络错误'],
     ['EMPTY_RESPONSE', '空响应'],
     ['STREAM_CLOSED', '流提前结束'],
+    ['MALFORMED_RESPONSE', '响应格式异常'],
+    ['INVALID_TOOL_ARGUMENTS', '工具参数无效'],
+    ['TIMEOUT', '请求超时'],
     ['HTTP_408', '请求超时'],
     ['HTTP_502', '网关错误'],
     ['HTTP_503', '服务不可用'],
