@@ -158,8 +158,8 @@ export class CpaSettingsFormController {
     return { hooks: { cpaCard: this.store }, ...this.form.actions() }
   }
 
-  async writeSecret(field: CpaSecretField, value: string): Promise<void> {
-    await this.scope.mutate([{ op: 'set', path: [field], value }])
+  writeSecret(field: CpaSecretField, value: string): Promise<boolean> {
+    return this.scope.mutate([{ op: 'set', path: [field], value }])
   }
 
   dispose(): void {

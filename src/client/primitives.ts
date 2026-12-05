@@ -112,7 +112,7 @@ export interface SettingsFieldDescriptor {
 
 export interface SettingsSecretRegistration {
   field: string
-  write(value: string): Promise<void>
+  write(value: string): Promise<boolean>
 }
 
 export interface SettingsFormModelConstructor {

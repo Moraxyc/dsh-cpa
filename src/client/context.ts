@@ -11,7 +11,7 @@ export interface SnapshotStore<T> {
 }
 
 export interface ConfigFormScope {
-  mutate(patch: readonly SettingsFormPatch[]): Promise<void>
+  mutate(patch: readonly SettingsFormPatch[]): Promise<boolean>
 }
 
 export interface ConfigNamespaceSecret {
