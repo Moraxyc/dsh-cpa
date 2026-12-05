@@ -44,6 +44,16 @@ describe('core/quota-headers', () => {
       { id: 'claude-5h', label: '5h', remainingPercent: 41, resetAt: 1_793_379_600_000 },
       { id: 'claude-7d', label: '7d', remainingPercent: 85 },
     ])
+
+    const rejected = quotaObservationFromHeaders('claude-opus-4-5', headers({
+      'anthropic-ratelimit-unified-5h-status': 'rejected',
+      'anthropic-ratelimit-unified-5h-reset': '1793379600',
+    }), NOW)
+    assert.ok(rejected)
+    assert.equal(rejected.provider, 'claude')
+    assert.deepEqual(rejected.windows, [
+      { id: 'claude-5h', label: '5h', remainingPercent: 0, resetAt: 1_793_379_600_000 },
+    ])
   })
 
   it('ignores malformed values and clamps exhausted utilization', () => {

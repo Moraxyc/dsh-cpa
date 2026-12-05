@@ -103,15 +103,17 @@ function claudeWindows(signals: ReadonlyMap<string, JsonValue | undefined>): Quo
   const windows: QuotaSignalWindow[] = []
   for (const label of ['5h', '7d'] as const) {
     const used = readNumber(signals, `anthropic-ratelimit-unified-${label}-utilization`)
-    if (used === undefined) continue
     const resetAt = readTimestampMs(signals, `anthropic-ratelimit-unified-${label}-reset`)
-    const remainingPercent = clampPercent(100 - used * 100)
+    const status = String(signals.get(`anthropic-ratelimit-unified-${label}-status`) ?? '').trim().toLowerCase()
+    const rejected = status === 'rejected'
+    if (used === undefined && !(rejected && resetAt !== undefined)) continue
+    const remainingPercent = used === undefined ? 0 : clampPercent(100 - used * 100)
     const window: QuotaSignalWindow = {
       id: `claude-${label}`,
       label,
       // Anthropic reports utilization as a 0..1 fraction.
       remainingPercent,
-      exhausted: remainingPercent <= 0,
+      exhausted: remainingPercent <= 0 || rejected,
     }
     if (resetAt !== undefined) window.resetAt = resetAt
     windows.push(window)
