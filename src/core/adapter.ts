@@ -223,10 +223,16 @@ export interface ApiKeyContext {
   get<T>(key: string): T | undefined
 }
 
-function providerRetryAfterMs(value: string | null): number | undefined {
-  if (value === null) return undefined
-  if (/^\d+$/.test(value)) {
-    const delay = Number(value) * 1000
+function providerRetryAfterMs(headers: Headers): number | undefined {
+  const msHeader = headers.get('retry-after-ms')?.trim()
+  if (msHeader !== undefined && msHeader !== '') {
+    const ms = Number(msHeader)
+    if (Number.isFinite(ms) && ms > 0) return Math.ceil(ms)
+  }
+  const value = headers.get('retry-after')?.trim()
+  if (value === undefined || value === '') return undefined
+  if (/^\d+(?:\.\d+)?$/.test(value)) {
+    const delay = Math.ceil(Number(value) * 1000)
     return Number.isFinite(delay) && delay > 0 ? delay : undefined
   }
   const delay = Date.parse(value) - Date.now()
@@ -687,7 +693,7 @@ async function readError(response: Response): Promise<never> {
       .join(' ')
   } catch {
   }
-  const delay = providerRetryAfterMs(response.headers.get('retry-after'))
+  const delay = providerRetryAfterMs(response.headers)
   const trace = cpaTrace(response.headers)
   const id = responseRequestId(response.headers)
   const options: LlmErrorOptions & { authIndex?: string } = { status: response.status }

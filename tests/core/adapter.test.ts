@@ -568,4 +568,31 @@ describe('core/adapter', () => {
       await server.close()
     }
   })
+
+  it('parses retry-after-ms and fractional retry-after headers on error responses', async () => {
+    let call = 0
+    const server = await startServer((_req, res) => {
+      call += 1
+      if (call === 1) {
+        sendJson(res, 429, { error: 'rate limited' }, { 'retry-after-ms': '1250' })
+        return
+      }
+      sendJson(res, 429, { error: 'rate limited' }, { 'retry-after': '1.5' })
+    })
+    try {
+      const adapter = makeAdapter({ baseURL: server.baseURL })
+      await assert.rejects(
+        collect(adapter.stream(userText('hi'))),
+        (error: Error & { code?: string; failure?: { providerRetryAfterMs?: number } }) =>
+          error.code === 'RATE_LIMIT' && error.failure?.providerRetryAfterMs === 1250,
+      )
+      await assert.rejects(
+        collect(adapter.stream(userText('hi'))),
+        (error: Error & { code?: string; failure?: { providerRetryAfterMs?: number } }) =>
+          error.code === 'RATE_LIMIT' && error.failure?.providerRetryAfterMs === 1500,
+      )
+    } finally {
+      await server.close()
+    }
+  })
 })
