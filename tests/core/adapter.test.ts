@@ -36,7 +36,7 @@ import type {
   WireRequest,
 } from '../../lib/core/adapter.js'
 import { normalizeModels } from '../../lib/server/backend.js'
-import { sessionId } from '../helpers/fixtures.ts'
+import { attachmentId, sessionId } from '../helpers/fixtures.ts'
 import { readText, sendJson, startServer } from '../helpers/http.ts'
 
 type ImageRef = ImageBlock['attachment']
@@ -44,7 +44,7 @@ type ImageRef = ImageBlock['attachment']
 const TRACE_ID = '20260101120000-auth-index-1234abcd'
 
 const IMAGE_REF: ImageRef = {
-  attachmentId: 'a'.repeat(64),
+  attachmentId: attachmentId('a'.repeat(64)),
   mediaType: 'image/png',
   bytes: 3,
   width: 4000,
@@ -193,7 +193,12 @@ describe('core/adapter', () => {
   })
 
   it('cpaImageTarget keeps small images and downscales large ones to the pixel budget', () => {
-    assert.deepEqual(cpaImageTarget({ width: 800, height: 600 }), { width: 800, height: 600, maxBytes: 1_048_576 })
+    assert.deepEqual(cpaImageTarget({ width: 800, height: 600 }), {
+      width: 800,
+      height: 600,
+      maxImageBytes: 1_048_576,
+      imageTargetBytes: 1_048_576,
+    })
     const target = cpaImageTarget(IMAGE_REF)
     assert.ok(target.width * target.height <= 4_194_304)
     assert.equal(target.width, 2364)
@@ -370,7 +375,7 @@ describe('core/adapter', () => {
         'data: [DONE]',
       ))
     })
-    const targets: Array<{ width: number; height: number; maxBytes: number }> = []
+    const targets: Array<{ width: number; height: number; maxImageBytes: number; imageTargetBytes: number }> = []
     const adapter = makeAdapter({
       baseURL: server.baseURL,
       getModels: () => [
@@ -384,6 +389,7 @@ describe('core/adapter', () => {
           targets.push(target)
           return Promise.resolve(REQUEST_IMAGE)
         },
+        imageHostPath: () => undefined,
       }),
     })
     const imageRequest = (model: string): GenerateOptions => ({

@@ -14,6 +14,7 @@ import {
   requestImageHandleText,
   RETRY_CODE_CHOICES,
 } from '@deepseek-ai/dsh-llm'
+import type { ImageRequestTarget, RequestImageAttachment } from '@deepseek-ai/dsh-attachment'
 import type {
   BuiltinLlmFailureCode,
   ContentBlock,
@@ -85,21 +86,14 @@ export interface CpaExecutionEvent {
 type ImageRef = ImageBlock['attachment']
 type ImageAccess = Parameters<typeof offloadedImageText>[1]
 
-export interface CpaImageTarget {
-  width: number
-  height: number
-  maxBytes: number
-}
+export type CpaImageTarget = ImageRequestTarget
 
-export interface CpaRequestImage {
-  data: Uint8Array
-  mediaType: string
-  width: number
-  height: number
-}
+export type CpaRequestImage = Pick<RequestImageAttachment, 'data' | 'mediaType' | 'width' | 'height'>
 
+/** Narrow view of the dsh attachments service the adapter needs. */
 export interface CpaAttachmentStore {
   readImageRequest(ref: ImageRef, target: CpaImageTarget, signal?: AbortSignal): Promise<CpaRequestImage>
+  imageHostPath(ref: ImageRef): string | undefined
 }
 
 export interface CpaRequestImages {
@@ -113,13 +107,19 @@ const REQUEST_IMAGE_MAX_BYTES = 1_048_576
 export function cpaImageTarget(image: Pick<ImageRef, 'width' | 'height'>): CpaImageTarget {
   const pixels = image.width * image.height
   if (pixels <= REQUEST_IMAGE_MAX_PIXELS) {
-    return { width: image.width, height: image.height, maxBytes: REQUEST_IMAGE_MAX_BYTES }
+    return {
+      width: image.width,
+      height: image.height,
+      maxImageBytes: REQUEST_IMAGE_MAX_BYTES,
+      imageTargetBytes: REQUEST_IMAGE_MAX_BYTES,
+    }
   }
   const scale = Math.sqrt(REQUEST_IMAGE_MAX_PIXELS / pixels)
   return {
     width: Math.max(1, Math.floor(image.width * scale)),
     height: Math.max(1, Math.floor(image.height * scale)),
-    maxBytes: REQUEST_IMAGE_MAX_BYTES,
+    maxImageBytes: REQUEST_IMAGE_MAX_BYTES,
+    imageTargetBytes: REQUEST_IMAGE_MAX_BYTES,
   }
 }
 

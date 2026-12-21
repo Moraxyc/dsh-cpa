@@ -1,3 +1,4 @@
+import type { AttachmentStore } from '@deepseek-ai/dsh-attachment'
 import { resolveImageAttachmentAccess } from '@deepseek-ai/dsh-llm'
 import type { LlmAdapter } from '@deepseek-ai/dsh-llm'
 import type { Session } from '@deepseek-ai/dsh-session'
@@ -214,7 +215,8 @@ export class CpaController {
       onExecution: execution => this.recordExecution(execution),
       resolveAttachments: () => ctx.get<CpaAttachmentStore>('attachments'),
       resolveImageAccess: (attachments, ref) => resolveImageAttachmentAccess(
-        attachments,
+        // SAFETY: ctx.get('attachments') is the host AttachmentStore; the port only narrows it for tests.
+        attachments as AttachmentStore,
         hostPath => ctx.get<HostPathMapper>('fs')?.processPathFromHostPath(hostPath),
         ref,
       ),

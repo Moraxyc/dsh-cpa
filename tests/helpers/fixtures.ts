@@ -1,3 +1,4 @@
+import type { AttachmentId } from '@deepseek-ai/dsh-attachment'
 import type { GenerateOptions } from '@deepseek-ai/dsh-llm'
 
 export type SessionId = NonNullable<GenerateOptions['sessionId']>
@@ -5,6 +6,11 @@ export type SessionId = NonNullable<GenerateOptions['sessionId']>
 export function sessionId(value: string): SessionId {
   // SAFETY: tests use the literal only as an opaque session identifier.
   return value as SessionId
+}
+
+export function attachmentId(value: string): AttachmentId {
+  // SAFETY: tests use the literal only as an opaque attachment identifier.
+  return value as AttachmentId
 }
 
 export const DEFAULT_ADVANCED_SETTINGS = {
