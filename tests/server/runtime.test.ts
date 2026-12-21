@@ -4,7 +4,7 @@ import type { ServerResponse } from 'node:http'
 
 import { Context } from '@deepseek-ai/cordis'
 import { buildSessionHeader, checkSessionLog, KNOWN_SESSION_EVENT_TYPES, SessionId } from '@deepseek-ai/dsh-session'
-import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
+import { ArraySessionData, type SessionDataService } from '@deepseek-ai/dsh-session-data'
 import { pluginRecordOf, SessionStore } from '@deepseek-ai/dsh-session-store'
 import { resolveOptions, sanitizeCpaSettings } from '../../lib/core/config.js'
 import type { CpaSettings } from '../../lib/core/config.js'
@@ -144,7 +144,9 @@ describe('server/runtime', () => {
     const target = sessionId('session-1')
     const id = SessionId(target)
     const log = checkSessionLog(id, buildSessionHeader(id, { cwd: '/' }), undefined, undefined, 'snapshot')
-    const session = store.prepare(new ArraySessionData(log), { mode: 'create' })
+    // SAFETY: the array data only consults the service for registered state cells, none here.
+    const sessionDataService = {} as SessionDataService
+    const session = store.prepare(new ArraySessionData(log, sessionDataService), { mode: 'create' })
     store.enter(session)
     store.announce(session)
     const controller = new CpaController({
