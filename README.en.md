@@ -6,7 +6,7 @@ A dsh plugin that provides the `cpa` provider to use models and accounts managed
 
 ## Install
 
-Requires Node.js 24+ and dsh.
+Requires dsh `0.4.0-rc.1` and Node.js `^24.22.3 || >=26.13.1`.
 
 ```sh
 npx @deepseek-ai/dsh plugin --profile web add dsh-cpa

@@ -13,6 +13,10 @@
   },
   "packageRules": [
     {
+      "matchPackageNames": ["@deepseek-ai/dsh-*"],
+      "groupName": "DSH"
+    },
+    {
       "matchUpdateTypes": [
         "minor",
         "patch",

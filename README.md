@@ -6,7 +6,7 @@ dsh 的 CLI Proxy API (CPA) 插件。注册 `cpa` provider，让对话使用 CPA
 
 ## 安装
 
-环境要求：Node.js 24+ 与 dsh。
+环境要求：dsh `0.4.0-rc.1` 与 Node.js `^24.22.3 || >=26.13.1`。
 
 ```sh
 npx @deepseek-ai/dsh plugin --profile web add dsh-cpa
